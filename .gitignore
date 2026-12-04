@@ -1,0 +1,18 @@
+# data and generated files
+data/
+datasets_public/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.pytest_cache/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# secrets, if you ever add any (e.g. a Hugging Face token)
+.env
