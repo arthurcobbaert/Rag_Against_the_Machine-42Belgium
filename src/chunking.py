@@ -1,10 +1,23 @@
+from pathlib import Path
+import os
 
 
+DATA_INGESTED_PATH = "data/processed"
+    def chunk_files(self, valid_files: list[Path]) -> None:
+        for i in valid_files:
+            try:
+                with open(i, 'r', encoding="utf-8") as f:
+                    file_size = os.path.getsize(i)
+                    if file_size == 0:
+                        print(f"WARNING: Was not able to validate file in path '{i}'.")
+                        continue
+                self.chunk(i)
+            except Exception:
+                print(f"WARNING: Was not able to validate file in path '{i}'.")
+                continue
 
-class Chunker():
-    def  __init__(self, max_chunk_size: int):
-        self.max_chunk_size = max_chunk_size
+    def chunk(self, file: Path) -> None:
 
-    def filter_files(self, root_data_path: str):
-        print(f"We reached filter files and our root data path is {root_data_path}.")
-        print(f"Max_chunk_size is {self.max_chunk_size}")
+    if str(file).endswith(".md"):
+
+
