@@ -11,6 +11,9 @@ class Chunk(MinimalSource):
     title: str
     subtopic: str
 
+class ChunkList(BaseModel):
+    chunks: list[Chunk] = []
+
 
 class UnansweredQuestion(BaseModel):
 	question_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
