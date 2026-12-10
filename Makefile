@@ -1,11 +1,8 @@
-
-
-
+install:
+	uv sync
 
 run:
 	uv run python -m src
 
-
-lint:
-	flake8 .
-	mypy .
+debug:
+	uv run python -m pdb -m src
