@@ -2,7 +2,6 @@ from pathlib import Path
 from src.models import ChunkList, Chunk
 import json
 from tqdm import tqdm
-import re
 
 
 def load_chunks(path: Path) -> ChunkList | None:
@@ -26,28 +25,3 @@ def load_chunks(path: Path) -> ChunkList | None:
               "Ending current process...")
         return None
     return chunk_list
-
-def tokenizer(chunk_list: ChunkList) -> list[dict[str, int]]:
-    tf_list: list[dict[str, int]] = []
-    idf_list: list[dict[str, int]] = []
-
-    for chunk in tqdm(chunk_list.chunks, desc="Extracting info for BM25..."):
-        empty: dict[str, int] = {}
-        lower_text = chunk.text.lower()
-        for i in re.findall(r"[a-z0-9]+", lower_text):
-            if i not in empty:
-                empty[i] = 1
-            else:
-                empty[i] += 1
-        tf_list.append(empty)
-    return tf_list
-
-
-
-
-
-
-
-
-
-

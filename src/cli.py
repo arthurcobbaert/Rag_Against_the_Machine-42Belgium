@@ -1,5 +1,6 @@
 from src.chunking import Chunker
-from src.utils import load_chunks, tokenizer
+from src.utils import load_chunks
+from src.bm25 import BM25
 from src.models import Chunk, ChunkList
 from pathlib import Path
 from tqdm import tqdm
@@ -66,6 +67,4 @@ class Cli():
             return
         print(f"Loaded {len(chunk_list.chunks)} chunks. "
               f"Searching top {k} for: {query!r}")
-
-        tokenize_dict = tokenizer(chunk_list)
-        print(tokenize_dict)
+        bm25 = BM25(chunk_list)
