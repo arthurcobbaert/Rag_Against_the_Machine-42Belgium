@@ -41,9 +41,10 @@ class Cli():
             os.makedirs("data/processed", exist_ok=True)
         with open("data/processed/chunkings.json", "w") as f:
             f.write(chunk_list.model_dump_json(indent=2))
+        return
 
 
-    def search(self, query: str | None , k: int = DEFAULT_K) -> None:
+    def search(self, query: str | None = None, k: int = DEFAULT_K) -> None:
         """
             'Search' CLI command which will manipulate the ingested data,
             and return the top-k most relevant resources for a single query.
@@ -68,3 +69,13 @@ class Cli():
         print(f"Loaded {len(chunk_list.chunks)} chunks. "
               f"Searching top {k} for: {query!r}")
         bm25 = BM25(chunk_list)
+        results = bm25.score(query, k)
+        if not results:
+            print("No chunk matches the query.")
+            return
+        for i, score in results:
+            chunk = chunk_list.chunks[i]
+            print(f"{score:.3f}  {chunk.file_path} "
+                  f"[{chunk.first_character_index}:"
+                  f"{chunk.last_character_index}]")
+        return
