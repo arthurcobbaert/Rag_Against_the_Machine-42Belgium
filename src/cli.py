@@ -2,6 +2,7 @@ from src.chunking import Chunker
 from src.utils import load_chunks
 from src.bm25 import BM25
 from src.models import Chunk, ChunkList
+from src.answer import Answer
 from pathlib import Path
 from tqdm import tqdm
 import json
@@ -84,10 +85,12 @@ class Cli():
         return results
 
     def answer(self, query: str, k: int) -> None:
-        chunk_data = self.search(query, k)
-        if not chunk_data:
+        chunked_data = self.search(query, k)
+        if not chunked_data:
             return None
         if not self.top_chunks:
             return None
-        print(self.top_chunks)
+        answer = Answer()
+        result = answer.single_query(query, self.top_chunks)
+        print(result)
 
