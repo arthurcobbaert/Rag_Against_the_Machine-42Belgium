@@ -1,7 +1,7 @@
 from src.chunking import Chunker
 from src.utils import load_chunks
 from src.bm25 import BM25
-from src.models import Chunk, ChunkList
+from src.models import Chunk, ChunkList, RagDataset, StudentSearchResults, MinimalSearchResults, MinimalSource
 from src.answer import Answer
 from pathlib import Path
 from tqdm import tqdm
@@ -17,6 +17,8 @@ DEFAULT_K = 10
 class Cli():
     def __init__(self):
         self.top_chunks = []
+        self.chunk_list: ChunkList | None = None
+        self.bm25: BM25 | None = None
 
     def index(self, max_chunk_size: int = DFAULT_CHUNK_SIZE, data_dir: Path = DEFAULT_RAW_DIR) -> None:
         """
@@ -37,13 +39,17 @@ class Cli():
         else:
             print(f"WARNING: You provided an invalid directory path.\nEnding current process...")
             return
+        print(f"Chunking {len(valid_files)} files...")
         chunked_files = chunker.chunk_files(valid_files)
         chunk_list.chunks.extend(chunked_files)
-        
+        print(f"Saving {len(chunk_list.chunks)} chunks to "
+              f"{DATA_INGESTED_PATH}...")
+
         if not Path(DATA_INGESTED_PATH).is_dir():
             os.makedirs("data/processed", exist_ok=True)
         with open("data/processed/chunkings.json", "w") as f:
             f.write(chunk_list.model_dump_json(indent=2))
+        print("Indexing done.")
         return
 
 
@@ -66,18 +72,23 @@ class Cli():
             print("WARNING: k should be an integer greater than or equal "
                   "to 1.\nEnding current process...")
             return None
-        chunk_list = load_chunks(Path(DATA_INGESTED_PATH))
-        if chunk_list is None:
-            return None
-        print(f"Loaded {len(chunk_list.chunks)} chunks. "
-              f"Searching top {k} for: {query!r}")
-        bm25 = BM25(chunk_list)
-        results = bm25.score(query, k)
+        if self.chunk_list is None:
+            print(f"Loading indexed chunks from {DATA_INGESTED_PATH}...")
+            self.chunk_list = load_chunks(Path(DATA_INGESTED_PATH))
+            if self.chunk_list is None:
+                return None
+            print(f"Loaded {len(self.chunk_list.chunks)} chunks.")
+        if self.bm25 is None:
+            print("Building BM25 index...")
+            self.bm25 = BM25(self.chunk_list)
+        print(f"Searching top {k} sources for: {query!r}...")
+        results = self.bm25.score(query, k)
         if not results:
             print("No chunk matches the query.")
             return None
+        print(f"Top {len(results)} sources:")
         for i, score in results:
-            chunk = chunk_list.chunks[i]
+            chunk = self.chunk_list.chunks[i]
             self.top_chunks.append(chunk)
             print(f"{score:.3f}  {chunk.file_path} "
                   f"[{chunk.first_character_index}:"
@@ -90,7 +101,39 @@ class Cli():
             return None
         if not self.top_chunks:
             return None
+        print("Loading the language model (Qwen/Qwen3-0.6B)...")
         answer = Answer()
+        print(f"Generating answer from {len(self.top_chunks)} sources...")
         result = answer.single_query(query, self.top_chunks)
+        self.top_chunks = []
+        print("\nAnswer:")
         print(result)
+
+    def search_dataset(self, dataset_path: str, k: int, save_directory: str):
+
+        try:
+            with open(dataset_path, 'r', encoding="utf-8") as f:
+                questions = json.load(f)
+                validate = RagDataset.model_validate(questions)
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            print(f"WARNING: Something went wrong while trying to extract data from {dataset_path}.\n"
+                  "Ending current process...\n")
+            return
+        search_results = StudentSearchResults(search_results=[], k=k) 
+        for i in validate.rag_questions:
+            search = self.search(i.question, k)
+            if search is None:
+                return
+            try:
+                minimal_resources = [MinimalSource.model_validate(j) for j in self.top_chunks]
+            except ValueError:
+                print(f"WARNING: Was not able to validate chunk {i}.\n"
+                      "Ending current process...")
+                return
+            minimal_search = MinimalSearchResults(
+                question_id=i.question_id,
+                question=i.question,
+                retrieved_sources=minimal_resources,
+            )
+            self.top_chunks = []
 
